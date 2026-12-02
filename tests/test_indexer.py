@@ -32,7 +32,7 @@ def test_query_by_time_range():
         start = datetime(2026, 12, 2, 11, 30, 0)
         end = datetime(2026, 12, 2, 14, 0, 0)
         window = idx.query_by_time(start, end)
-        assert [f.frame_id for f in window] == [2, 3]
+        assert [f.frame_id for f in window] == [6, 7, 8, 9]
 
 
 def test_list_objects():
@@ -40,4 +40,4 @@ def test_list_objects():
     with FrameIndexer(":memory:") as idx:
         idx.add_frames(frames)
         objs = idx.list_objects()
-        assert objs == ["blue Ford F150", "white delivery van"]
+        assert objs == ["blue Ford F150", "person in dark hoodie", "white delivery van"]

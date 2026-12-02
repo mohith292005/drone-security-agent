@@ -23,8 +23,8 @@ def test_agent_answer_questions():
 
         truck_ans = agent.answer_question("show all truck events")
         assert "Ford F150" in truck_ans
-        assert "Frame 2" in truck_ans
-        assert "Frame 4" in truck_ans
+        assert "Frame 6" in truck_ans
+        assert "Frame 12" in truck_ans
 
         objs_ans = agent.answer_question("what objects were in the video?")
         assert "blue Ford F150" in objs_ans
@@ -46,7 +46,7 @@ def test_agent_langchain_tools():
 
         by_name = {t.name: t for t in tools}
         summary = by_name["summarize_patrol"].invoke({})
-        assert "5 frames" in summary
+        assert "22 frames" in summary
 
         answer = by_name["answer_question"].invoke(
             {"question": "what objects were in the video?"}

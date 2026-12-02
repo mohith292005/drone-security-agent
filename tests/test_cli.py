@@ -6,7 +6,9 @@ def test_cli_demo_daily(capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "Scenario: daily" in out
-    assert "Patrol processed 5 frames" in out
+    assert "Patrol processed 22 frames" in out
+    assert "repeat_vehicle" in out
+    assert "night_loitering" in out
 
 
 def test_cli_demo_emergency(capsys):
