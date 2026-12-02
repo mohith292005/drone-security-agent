@@ -1,0 +1,104 @@
+# Drone Security Analyst Agent
+
+A Python prototype for a **docked autonomous security drone analyst** that processes synchronized video frame descriptions and telemetry in real time, indexes every frame in SQLite + FTS5, tracks cross-frame object context, fires deduplicated security alerts, and answers natural-language patrol queries.
+
+---
+
+## Feature Specification
+
+**Value to Property Owners:** Enhances residential and commercial property security through automated 24/7 drone patrol monitoring—turning raw frame-by-frame observations and telemetry into searchable event logs, real-time alerts, and actionable recommendations without constant human supervision.
+
+**Key Requirements:**
+1. **Real-Time Telemetry & Frame Processing:** Ingest synchronized `Telemetry` (timestamp, zone, altitude, speed, battery) and `Detection` records (`Frame` objects) across daily and emergency patrol scenarios.
+2. **Cross-Frame Context & Rule-Based Alerting:** Track object recurrence, distinct visits, and zone dwell times to detect `night_loitering`, `repeat_vehicle`, `perimeter_breach`, and `low_battery` with per-episode deduplication.
+3. **Frame-by-Frame Indexing & Q&A:** Store every frame in SQLite with an FTS5 full-text search index for sub-10 ms object/time queries, 1-sentence patrol summaries, and LangChain `@tool` integration.
+
+---
+
+## Project Structure
+
+```text
+drone-security-agent/
+├── src/drone_agent/
+│   ├── models.py       # Pydantic v2 schemas: Telemetry, Detection, Frame, Alert, Severity
+│   ├── simulator.py    # 24h daily (22 frames), emergency (7 frames), & benchmark generators
+│   ├── indexer.py      # SQLite + FTS5 frame-by-frame indexer (object & time-range queries)
+│   ├── context.py      # ContextManager: recurrence, distinct visits, zone dwell time
+│   ├── alerts.py       # AlertEngine + rule functions with per-episode deduplication
+│   ├── agent.py        # SecurityAgent: process_frame, summarize, recommend, Q&A, LangChain tools
+│   └── cli.py          # argparse CLI: demo, query, benchmark
+├── tests/              # 30 pytest unit & integration tests
+├── docs/
+│   ├── architecture.md # System architecture & data-flow Mermaid diagrams
+│   ├── testing.md      # QA validation, edge cases, & benchmark documentation
+│   └── report_draft.md # Assignment report draft (ready for PDF export)
+├── pyproject.toml
+└── requirements.txt
+```
+
+---
+
+## Setup & Installation
+
+**Prerequisites:** Python 3.11+ (tested on Windows PowerShell).
+
+```powershell
+# 1. Create and activate virtual environment
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# 2. Install dependencies and package in editable mode
+pip install -r requirements.txt
+pip install -e .
+```
+
+---
+
+## Running the CLI & Tests
+
+### Run Scenarios
+```powershell
+# Routine 24-hour daily patrol (22 frames)
+python -m drone_agent.cli demo --scenario daily
+
+# Emergency patrol (night loitering, perimeter breach, low battery)
+python -m drone_agent.cli demo --scenario emergency
+```
+
+### Query Indexed Frames
+```powershell
+python -m drone_agent.cli query "show all truck events" --scenario daily
+python -m drone_agent.cli query "what objects were in the video?" --scenario daily
+python -m drone_agent.cli query "how many times did the F150 enter?" --scenario daily
+```
+
+### Run Performance Benchmark
+```powershell
+python -m drone_agent.cli benchmark --frames 1000
+```
+
+### Run Test Suite
+```powershell
+pytest -q
+```
+
+---
+
+## Design Decisions & Architecture
+
+- **Pydantic v2 Schemas (`models.py`):** Enforces strict validation at ingestion (e.g., `0 <= battery_pct <= 100`, required `zone` and `timestamp`) so malformed telemetry fails fast.
+- **SQLite + FTS5 (`indexer.py`):** Zero-infrastructure, ACID-compliant frame storage paired with an FTS5 virtual table (`frames_fts`) for fast full-text search across captions, zones, and detections (~9 ms query latency at 1,000 frames).
+- **Visit-Based Context (`context.py`):** Distinguishes consecutive frames of a parked vehicle from a true departure-and-return (`visit_count`), eliminating false-positive `repeat_vehicle` alerts while preserving accurate dwell-time tracking.
+- **Per-Episode Alert Deduplication (`alerts.py`):** `AlertEngine` tracks active rule episodes and cooldown windows (default 10 minutes) in instance state, allowing `low_battery` escalation below `10%` without flooding operators.
+- **Local Deterministic Q&A + LangChain Tools (`agent.py`):** Exposes `summarize_patrol`, `answer_question`, and `query_by_object` as `langchain_core.tools.tool` objects without requiring external LLM API keys to run or test.
+
+See [docs/architecture.md](docs/architecture.md) for diagrams and [docs/testing.md](docs/testing.md) for QA details.
+
+---
+
+## AI Tools Used in Workflow
+
+AI coding assistance (Antigravity / Gemini) was used throughout development to:
+- Scaffold the modular `src/` package layout, Pydantic models, and `pyproject.toml`.
+- Implement SQLite FTS5 query sanitization, `ContextManager` visit-boundary tracking, and per-episode `AlertEngine` deduplication.
+- Generate comprehensive `pytest` suites (30 tests covering scenarios, edge cases, and validation errors) and documentation artifacts.
