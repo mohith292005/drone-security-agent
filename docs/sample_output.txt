@@ -1,0 +1,59 @@
+=== DEMO: DAILY SCENARIO (24H) ===
+Scenario: daily
+Patrol processed 22 frames, observed 3 distinct objects, and triggered 2 alerts (0 critical).
+
+Alerts:
++----------+-----------------+-------+--------------+---------------------------------------------------------------+
+| Severity | Rule            | Time  | Frames       | Message                                                       |
++----------+-----------------+-------+--------------+---------------------------------------------------------------+
+| INFO     | repeat_vehicle  | 16:30 | [6, 12]      | Repeat vehicle 'blue Ford F150' at garage, 16:30 (2 visits).  |
+| WARNING  | night_loitering | 00:03 | [17, 18, 19] | Person (person in dark hoodie) loitering at main gate, 00:03. |
++----------+-----------------+-------+--------------+---------------------------------------------------------------+
+
+Recommendations:
+  • Verify repeat vehicle authorization and log visit details.
+  • Activate zone lighting, monitor live feed, and verify individual at main gate.
+
+=== DEMO: EMERGENCY SCENARIO ===
+Scenario: emergency
+Patrol processed 7 frames, observed 3 distinct objects, and triggered 3 alerts (2 critical).
+
+Alerts:
++----------+------------------+-------+-----------+---------------------------------------------------------------+
+| Severity | Rule             | Time  | Frames    | Message                                                       |
++----------+------------------+-------+-----------+---------------------------------------------------------------+
+| WARNING  | night_loitering  | 00:03 | [3, 4, 5] | Person (person in dark hoodie) loitering at main gate, 00:03. |
+| CRITICAL | perimeter_breach | 00:05 | [6]       | Perimeter breach at north perimeter, 00:05.                   |
+| CRITICAL | low_battery      | 00:05 | [6]       | Low battery (18.0%) at north perimeter, 00:05.                |
++----------+------------------+-------+-----------+---------------------------------------------------------------+
+
+Recommendations:
+  • Activate zone lighting, monitor live feed, and verify individual at main gate.
+  • Dispatch security response to the breached perimeter zone and inspect fence integrity.
+  • Recall drone to docking station immediately for battery recharge.
+
+=== QUERY: WHAT OBJECTS WERE IN THE VIDEO? ===
++-----------------------+--------+--------+
+| Object                | Frames | Visits |
++-----------------------+--------+--------+
+| blue Ford F150        | 2      | 2      |
+| person in dark hoodie | 3      | 1      |
+| white delivery van    | 1      | 1      |
++-----------------------+--------+--------+
+
+=== QUERY: SHOW ALL TRUCK EVENTS ===
++-------+-------+--------+-------------------------------------------+
+| Frame | Time  | Zone   | Caption                                   |
++-------+-------+--------+-------------------------------------------+
+| 6     | 12:00 | garage | Blue Ford F150 parked at the garage.      |
+| 12    | 16:30 | garage | Blue Ford F150 entering the garage again. |
++-------+-------+--------+-------------------------------------------+
+
+=== QUERY: HOW MANY TIMES DID THE F150 ENTER? ===
+'F150' was seen 2 time(s) (1 entering) at 12:00, 16:30.
+
+=== SCALABILITY BENCHMARK (10,000 FRAMES) ===
+Frames processed : 10000
+Total index time : 38.184 s (261.9 frames/sec)
+FTS5 query ('F150', 2000 matches): 152.192 ms
+Context window   : 1000 / 1000 max_history (bounded)
