@@ -20,16 +20,18 @@ class ObjectObservation:
 
 
 class ContextManager:
-    """Tracks per-object history, recurrence counts, and zone dwell times."""
+    """Tracks per-object history, recurrence counts, visits, and zone dwell times."""
 
     def __init__(self) -> None:
         self._history: dict[str, list[ObjectObservation]] = defaultdict(list)
+        self._frame_timeline: list[tuple[datetime, int]] = []
 
     def _resolve_key(self, object_key: str) -> str:
         return object_key.strip().lower()
 
     def update(self, frame: Frame) -> None:
         """Record all detections from a Frame into per-object history."""
+        self._frame_timeline.append((frame.telemetry.timestamp, frame.frame_id))
         for det in frame.detections:
             raw_key = det.description.strip() or det.label.strip()
             key = self._resolve_key(raw_key)
@@ -55,6 +57,25 @@ class ContextManager:
         """Return how many distinct frames the object has appeared in."""
         obs = self.get_history(object_key)
         return len({o.frame_id for o in obs})
+
+    def visit_count(self, object_key: str) -> int:
+        """Return distinct visits where the object was absent for >= 1 frame between sightings."""
+        obs = self.get_history(object_key)
+        if not obs:
+            return 0
+        present_ids = {o.frame_id for o in obs}
+        ordered_frames = sorted(set(self._frame_timeline))
+        if not ordered_frames:
+            return 1
+
+        visits = 0
+        was_present = False
+        for _, fid in ordered_frames:
+            is_present = fid in present_ids
+            if is_present and not was_present:
+                visits += 1
+            was_present = is_present
+        return visits
 
     def zone_frame_count(self, object_key: str, zone: str) -> int:
         """Return how many distinct frames the object was seen in a given zone."""

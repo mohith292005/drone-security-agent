@@ -22,7 +22,6 @@ def test_emergency_scenario_triggers_all_rules():
 
     rules_fired = {a.rule for a in engine.alerts}
     assert rules_fired == {
-        "repeat_vehicle",
         "night_loitering",
         "perimeter_breach",
         "low_battery",
@@ -148,3 +147,62 @@ def test_low_battery_escalates_below_10_percent():
 
     # First at 18%, escalated once at 9%, deduped at 7% -> 2 alerts
     assert len([a for a in engine.alerts if a.rule == "low_battery"]) == 2
+
+
+def test_repeat_vehicle_consecutive_vs_return():
+    from datetime import timedelta
+
+    ctx = ContextManager()
+    engine = AlertEngine()
+    t0 = datetime(2026, 12, 2, 12, 0, 0)
+
+    # Consecutive frames of same parked vehicle -> no repeat_vehicle alert
+    f1 = Frame(
+        frame_id=1,
+        telemetry=Telemetry(timestamp=t0, zone="garage"),
+        caption="Truck parked",
+        detections=[Detection(label="truck", description="blue Ford F150", activity="parked")],
+    )
+    f2 = Frame(
+        frame_id=2,
+        telemetry=Telemetry(timestamp=t0 + timedelta(minutes=1), zone="garage"),
+        caption="Truck still parked",
+        detections=[Detection(label="truck", description="blue Ford F150", activity="parked")],
+    )
+    for f in (f1, f2):
+        ctx.update(f)
+        engine.evaluate(f, ctx)
+    assert [a for a in engine.alerts if a.rule == "repeat_vehicle"] == []
+
+    # Vehicle absent in frame 3, then returns in frame 4 -> repeat_vehicle fires
+    f3 = Frame(
+        frame_id=3,
+        telemetry=Telemetry(timestamp=t0 + timedelta(minutes=5), zone="garage"),
+        caption="Garage empty",
+        detections=[],
+    )
+    f4 = Frame(
+        frame_id=4,
+        telemetry=Telemetry(timestamp=t0 + timedelta(minutes=10), zone="garage"),
+        caption="Truck returned",
+        detections=[Detection(label="truck", description="blue Ford F150", activity="entering")],
+    )
+    for f in (f3, f4):
+        ctx.update(f)
+        engine.evaluate(f, ctx)
+
+    repeats = [a for a in engine.alerts if a.rule == "repeat_vehicle"]
+    assert len(repeats) == 1
+    assert repeats[0].frame_ids == [1, 2, 4]
+
+
+def test_daily_scenario_f150_triggers_repeat_vehicle():
+    ctx = ContextManager()
+    engine = AlertEngine()
+    for frame in generate_scenario("daily"):
+        ctx.update(frame)
+        engine.evaluate(frame, ctx)
+
+    repeats = [a for a in engine.alerts if a.rule == "repeat_vehicle"]
+    assert len(repeats) == 1
+    assert "F150" in repeats[0].message

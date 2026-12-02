@@ -47,18 +47,18 @@ def rule_night_loitering(frame: Frame, context: ContextManager) -> Alert | None:
 
 
 def rule_repeat_vehicle(frame: Frame, context: ContextManager) -> Alert | None:
-    """Alert when the same vehicle is detected across 2 or more frames."""
+    """Alert when the same vehicle leaves (absent >= 1 frame) and returns."""
     for det in frame.detections:
         if det.label.strip().lower() not in VEHICLE_LABELS:
             continue
         key = det.description.strip() or det.label.strip()
-        history = context.get_history(key)
-        frame_ids = sorted({obs.frame_id for obs in history})
-        if len(frame_ids) >= 2:
+        if context.visit_count(key) >= 2:
+            history = context.get_history(key)
+            frame_ids = sorted({obs.frame_id for obs in history})
             return Alert(
                 rule="repeat_vehicle",
                 severity=Severity.INFO,
-                message=f"Repeat vehicle '{key}' detected ({len(frame_ids)} sightings).",
+                message=f"Repeat vehicle '{key}' returned ({context.visit_count(key)} visits).",
                 timestamp=frame.telemetry.timestamp,
                 frame_ids=frame_ids,
             )
