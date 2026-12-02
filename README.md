@@ -121,5 +121,6 @@ See [docs/architecture.md](docs/architecture.md) for diagrams, [docs/testing.md]
 ## AI Tools Used in Workflow
 
 - **Perplexity:** Researched SQLite FTS5 vs. vector databases, BLIP vs. CLIP trade-offs, and Streamlit Cloud memory limits.
-- **ChatGPT:** Planned the layered architecture, data contracts, and module-by-module implementation prompts.
-- **Antigravity IDE + Gemini 4 Hydrogen:** Accelerated module implementation, `pytest` authoring (36 tests), and iterative bug fixes (e.g., `visit_count` state transitions, per-episode alert deduplication, narrative summary, and FTS5 query sanitization).
+- **ChatGPT:** Created the initial high-level project overview and system flowchart.
+- **Claude:** Planned the module breakdown (`models → simulator → indexer → context → alerts → agent`), drafted implementation prompts, and specified edge-case fixes (`visit_count` absent → present rule, per-episode deduplication with 10-minute cooldown, and `< 10%` battery escalation).
+- **Antigravity IDE (Gemini):** Executed prompts module-by-module to build the code, `pytest` suite (36 tests), and Streamlit dashboard while I reviewed each module and test run.
