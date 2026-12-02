@@ -19,6 +19,7 @@ A Python prototype for a **docked autonomous security drone analyst** that proce
 
 ```text
 drone-security-agent/
+├── app.py              # Streamlit web dashboard (deployable to Streamlit Community Cloud)
 ├── src/drone_agent/
 │   ├── models.py       # Pydantic v2 schemas: Telemetry, Detection, Frame, Alert, Severity
 │   ├── simulator.py    # 24h daily (22 frames), emergency (7 frames), & benchmark generators
@@ -59,7 +60,13 @@ pip install -e .
 
 ---
 
-## Running the CLI & Tests
+## Running the Web Dashboard, CLI & Tests
+
+### Run Web Dashboard (Streamlit)
+```powershell
+streamlit run app.py
+```
+To deploy live: push this repo to GitHub, open [share.streamlit.io](https://share.streamlit.io), select your repo, branch `main`, and main file `app.py`.
 
 ### Run Scenarios (with Interactive Follow-Up Q&A)
 ```powershell
