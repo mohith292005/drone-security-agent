@@ -1,6 +1,6 @@
 """Per-object history, recurrence, and zone dwell-time tracking across frames."""
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -20,17 +20,22 @@ class ObjectObservation:
 
 
 class ContextManager:
-    """Tracks per-object history, recurrence counts, visits, and zone dwell times."""
+    """Tracks bounded per-object history, recurrence counts, visits, and zone dwell times."""
 
-    def __init__(self) -> None:
-        self._history: dict[str, list[ObjectObservation]] = defaultdict(list)
-        self._frame_timeline: list[tuple[datetime, int]] = []
+    def __init__(self, max_history: int = 1000) -> None:
+        if max_history <= 0:
+            raise ValueError("max_history must be positive")
+        self.max_history = max_history
+        self._history: dict[str, deque[ObjectObservation]] = defaultdict(
+            lambda: deque(maxlen=self.max_history)
+        )
+        self._frame_timeline: deque[tuple[datetime, int]] = deque(maxlen=self.max_history)
 
     def _resolve_key(self, object_key: str) -> str:
         return object_key.strip().lower()
 
     def update(self, frame: Frame) -> None:
-        """Record all detections from a Frame into per-object history."""
+        """Record all detections from a Frame into bounded per-object history."""
         self._frame_timeline.append((frame.telemetry.timestamp, frame.frame_id))
         for det in frame.detections:
             raw_key = det.description.strip() or det.label.strip()
@@ -116,3 +121,7 @@ class ContextManager:
     def tracked_objects(self) -> list[str]:
         """Return sorted list of tracked object keys."""
         return sorted(self._history.keys())
+
+    def context_size(self) -> int:
+        """Return the number of frames currently retained in the bounded window."""
+        return len(self._frame_timeline)

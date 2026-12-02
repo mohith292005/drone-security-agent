@@ -68,3 +68,20 @@ def test_dwell_time_multiple_visits():
     # 5 min first stay + 3 min second stay = 8 min
     assert ctx.dwell_time("red sedan", "garage") == timedelta(minutes=8)
     assert ctx.recurrence_count("red sedan") == 5
+
+
+def test_context_stays_bounded_by_max_history():
+    ctx = ContextManager(max_history=5)
+    t0 = datetime(2026, 12, 2, 10, 0, 0)
+    for i in range(20):
+        ctx.update(
+            Frame(
+                frame_id=i + 1,
+                telemetry=Telemetry(timestamp=t0 + timedelta(seconds=i), zone="garage"),
+                caption="Truck in garage",
+                detections=[Detection(label="truck", description="blue Ford F150")],
+            )
+        )
+
+    assert ctx.context_size() == 5
+    assert len(ctx.get_history("blue Ford F150")) == 5
