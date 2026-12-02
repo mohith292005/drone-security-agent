@@ -1,0 +1,171 @@
+"""SecurityAgent orchestrating indexing, context tracking, alerts, Q&A, and LangChain tools."""
+
+import re
+from pathlib import Path
+
+from langchain_core.tools import BaseTool, tool
+
+from drone_agent.alerts import AlertEngine
+from drone_agent.context import ContextManager
+from drone_agent.indexer import FrameIndexer
+from drone_agent.models import Alert, Frame, Severity
+
+_STOP_WORDS = frozenset(
+    {
+        "a",
+        "an",
+        "all",
+        "and",
+        "are",
+        "at",
+        "did",
+        "do",
+        "enter",
+        "entered",
+        "event",
+        "events",
+        "find",
+        "for",
+        "how",
+        "in",
+        "is",
+        "list",
+        "many",
+        "me",
+        "of",
+        "on",
+        "show",
+        "the",
+        "times",
+        "was",
+        "were",
+        "what",
+        "when",
+        "where",
+    }
+)
+
+
+def _extract_search_terms(question: str) -> str:
+    tokens = re.findall(r"[A-Za-z0-9_]+", question)
+    keywords = [t for t in tokens if t.lower() not in _STOP_WORDS]
+    return " ".join(keywords)
+
+
+class SecurityAgent:
+    """Coordinates frame indexing, object context, rule alerts, and natural-language queries."""
+
+    def __init__(self, db_path: str | Path = ":memory:") -> None:
+        self.indexer = FrameIndexer(db_path=db_path)
+        self.context = ContextManager()
+        self.alerts = AlertEngine()
+
+    def process_frame(self, frame: Frame) -> list[Alert]:
+        """Index a frame, update object context, and evaluate security rules."""
+        self.indexer.add_frame(frame)
+        self.context.update(frame)
+        return self.alerts.evaluate(frame, self.context)
+
+    def summarize_patrol(self) -> str:
+        """Return a single-sentence summary of the processed patrol."""
+        frames = self.indexer.all_frames()
+        if not frames:
+            return "No patrol frames have been processed yet."
+
+        objects = self.indexer.list_objects()
+        total_alerts = len(self.alerts.alerts)
+        critical_count = sum(
+            1 for a in self.alerts.alerts if a.severity == Severity.CRITICAL
+        )
+        return (
+            f"Patrol processed {len(frames)} frames, observed {len(objects)} distinct "
+            f"objects, and triggered {total_alerts} alerts ({critical_count} critical)."
+        )
+
+    def answer_question(self, question: str) -> str:
+        """Answer a natural-language question using indexed frames, context, and alerts."""
+        q_lower = question.strip().lower()
+
+        if "what objects" in q_lower or "list objects" in q_lower:
+            objects = self.indexer.list_objects()
+            if not objects:
+                return "No objects were detected in the patrol."
+            return "Objects detected: " + ", ".join(objects) + "."
+
+        if "summary" in q_lower or "summarize" in q_lower:
+            return self.summarize_patrol()
+
+        if "alert" in q_lower:
+            if not self.alerts.alerts:
+                return "No security alerts were triggered."
+            return "; ".join(
+                f"[{a.severity.value.upper()}] {a.rule}: {a.message} (frames {a.frame_ids})"
+                for a in self.alerts.alerts
+            )
+
+        terms = _extract_search_terms(question)
+        matches = self.indexer.query_by_object(terms) if terms else []
+
+        if "how many" in q_lower:
+            if not matches:
+                return f"No sightings found for '{terms or question}'."
+            enter_count = sum(
+                1
+                for f in matches
+                if any((d.activity or "").lower() == "entering" for d in f.detections)
+            )
+            times_str = ", ".join(
+                f.telemetry.timestamp.strftime("%H:%M") for f in matches
+            )
+            if "enter" in q_lower:
+                return (
+                    f"'{terms}' was seen {len(matches)} time(s) "
+                    f"({enter_count} entering) at {times_str}."
+                )
+            return f"'{terms}' appeared {len(matches)} time(s) at {times_str}."
+
+        if matches:
+            lines = [
+                f"Frame {f.frame_id} [{f.telemetry.timestamp.strftime('%H:%M')} @ {f.telemetry.zone}]: {f.caption}"
+                for f in matches
+            ]
+            return "\n".join(lines)
+
+        return f"No matching events found for '{question}'."
+
+    def as_langchain_tools(self) -> list[BaseTool]:
+        """Expose agent capabilities as LangChain @tool functions."""
+        agent = self
+
+        @tool
+        def summarize_patrol() -> str:
+            """Summarize the drone patrol in one sentence."""
+            return agent.summarize_patrol()
+
+        @tool
+        def answer_question(question: str) -> str:
+            """Answer a security question about objects, events, or alerts in the patrol."""
+            return agent.answer_question(question)
+
+        @tool
+        def query_by_object(object_text: str) -> str:
+            """Find all patrol frames matching an object description or label."""
+            frames = agent.indexer.query_by_object(object_text)
+            if not frames:
+                return f"No frames found for '{object_text}'."
+            return "\n".join(
+                f"Frame {f.frame_id} ({f.telemetry.zone}): {f.caption}"
+                for f in frames
+            )
+
+        return [summarize_patrol, answer_question, query_by_object]
+
+    def close(self) -> None:
+        """Release indexer database resources."""
+        self.indexer.close()
+
+    def __enter__(self) -> "SecurityAgent":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.close()
