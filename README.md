@@ -120,7 +120,6 @@ See [docs/architecture.md](docs/architecture.md) for diagrams, [docs/testing.md]
 
 ## AI Tools Used in Workflow
 
-AI coding assistance (Antigravity / Gemini) was used throughout development to:
-- Scaffold the modular `src/` package layout, Pydantic models, and `pyproject.toml`.
-- Implement SQLite FTS5 query sanitization, bounded `ContextManager` visit-boundary tracking, and per-episode `AlertEngine` deduplication.
-- Generate comprehensive `pytest` suites (36 tests covering scenarios, VLM fallback, bounded context, dashboard helpers, edge cases, and validation errors) and documentation artifacts.
+- **Perplexity:** Researched SQLite FTS5 vs. vector databases, BLIP vs. CLIP trade-offs, and Streamlit Cloud memory limits.
+- **ChatGPT:** Planned the layered architecture, data contracts, and module-by-module implementation prompts.
+- **Antigravity IDE + Gemini 4 Hydrogen:** Accelerated module implementation, `pytest` authoring (36 tests), and iterative bug fixes (e.g., `visit_count` state transitions, per-episode alert deduplication, narrative summary, and FTS5 query sanitization).
