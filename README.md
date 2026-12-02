@@ -22,16 +22,21 @@ drone-security-agent/
 ├── src/drone_agent/
 │   ├── models.py       # Pydantic v2 schemas: Telemetry, Detection, Frame, Alert, Severity
 │   ├── simulator.py    # 24h daily (22 frames), emergency (7 frames), & benchmark generators
+│   ├── vlm.py          # Optional VLMCaptioner (Hugging Face BLIP or offline fallback)
 │   ├── indexer.py      # SQLite + FTS5 frame-by-frame indexer (object & time-range queries)
-│   ├── context.py      # ContextManager: recurrence, distinct visits, zone dwell time
+│   ├── context.py      # ContextManager: bounded history, visits, recurrence, zone dwell time
 │   ├── alerts.py       # AlertEngine + rule functions with per-episode deduplication
 │   ├── agent.py        # SecurityAgent: process_frame, summarize, recommend, Q&A, LangChain tools
-│   └── cli.py          # argparse CLI: demo, query, benchmark
-├── tests/              # 30 pytest unit & integration tests
+│   └── cli.py          # argparse CLI: colored tables, interactive Q&A, demo, query, benchmark
+├── scripts/
+│   └── benchmark.py    # 10k-50k frame scalability benchmark (throughput, FTS5 latency, bounded context)
+├── tests/              # 34 pytest unit & integration tests
 ├── docs/
 │   ├── architecture.md # System architecture & data-flow Mermaid diagrams
 │   ├── testing.md      # QA validation, edge cases, & benchmark documentation
-│   └── report_draft.md # Assignment report draft (ready for PDF export)
+│   ├── sample_output.txt # Sample CLI & 10k benchmark outputs
+│   └── drone-security-agent-report.pdf # Final project report
+├── .env.example        # Optional VLM/LLM environment variables
 ├── pyproject.toml
 └── requirements.txt
 ```
@@ -56,13 +61,16 @@ pip install -e .
 
 ## Running the CLI & Tests
 
-### Run Scenarios
+### Run Scenarios (with Interactive Follow-Up Q&A)
 ```powershell
-# Routine 24-hour daily patrol (22 frames)
+# Routine 24-hour daily patrol (22 frames) + follow-up> prompt
 python -m drone_agent.cli demo --scenario daily
 
 # Emergency patrol (night loitering, perimeter breach, low battery)
 python -m drone_agent.cli demo --scenario emergency
+
+# Skip interactive prompt (for scripts/automation)
+python -m drone_agent.cli demo --scenario daily --no-interactive
 ```
 
 ### Query Indexed Frames
@@ -72,9 +80,13 @@ python -m drone_agent.cli query "what objects were in the video?" --scenario dai
 python -m drone_agent.cli query "how many times did the F150 enter?" --scenario daily
 ```
 
-### Run Performance Benchmark
+### Run Scalability Benchmarks
 ```powershell
+# Quick 1,000-frame CLI benchmark
 python -m drone_agent.cli benchmark --frames 1000
+
+# 10k-50k frame scalability benchmark (throughput, FTS5 latency, bounded context)
+python scripts/benchmark.py --frames 10000
 ```
 
 ### Run Test Suite
@@ -88,11 +100,12 @@ pytest -q
 
 - **Pydantic v2 Schemas (`models.py`):** Enforces strict validation at ingestion (e.g., `0 <= battery_pct <= 100`, required `zone` and `timestamp`) so malformed telemetry fails fast.
 - **SQLite + FTS5 (`indexer.py`):** Zero-infrastructure, ACID-compliant frame storage paired with an FTS5 virtual table (`frames_fts`) for fast full-text search across captions, zones, and detections (~9 ms query latency at 1,000 frames).
-- **Visit-Based Context (`context.py`):** Distinguishes consecutive frames of a parked vehicle from a true departure-and-return (`visit_count`), eliminating false-positive `repeat_vehicle` alerts while preserving accurate dwell-time tracking.
+- **Bounded Visit-Based Context (`context.py`):** Uses `collections.deque(maxlen=max_history)` (default `1000`) to keep memory bounded over 10k–50k+ frames while distinguishing consecutive frames of a parked vehicle from a true departure-and-return (`visit_count`), eliminating false-positive `repeat_vehicle` alerts.
+- **Optional VLM Captioning (`vlm.py`):** `VLMCaptioner` supports Hugging Face BLIP (`Salesforce/blip-image-captioning-base`) when installed and falls back cleanly to deterministic offline captioning.
 - **Per-Episode Alert Deduplication (`alerts.py`):** `AlertEngine` tracks active rule episodes and cooldown windows (default 10 minutes) in instance state, allowing `low_battery` escalation below `10%` without flooding operators.
 - **Local Deterministic Q&A + LangChain Tools (`agent.py`):** Exposes `summarize_patrol`, `answer_question`, and `query_by_object` as `langchain_core.tools.tool` objects without requiring external LLM API keys to run or test.
 
-See [docs/architecture.md](docs/architecture.md) for diagrams and [docs/testing.md](docs/testing.md) for QA details.
+See [docs/architecture.md](docs/architecture.md) for diagrams, [docs/testing.md](docs/testing.md) for QA details, [docs/sample_output.txt](docs/sample_output.txt) for sample outputs, and [docs/drone-security-agent-report.pdf](docs/drone-security-agent-report.pdf) for the full report.
 
 ---
 
@@ -100,5 +113,5 @@ See [docs/architecture.md](docs/architecture.md) for diagrams and [docs/testing.
 
 AI coding assistance (Antigravity / Gemini) was used throughout development to:
 - Scaffold the modular `src/` package layout, Pydantic models, and `pyproject.toml`.
-- Implement SQLite FTS5 query sanitization, `ContextManager` visit-boundary tracking, and per-episode `AlertEngine` deduplication.
-- Generate comprehensive `pytest` suites (30 tests covering scenarios, edge cases, and validation errors) and documentation artifacts.
+- Implement SQLite FTS5 query sanitization, bounded `ContextManager` visit-boundary tracking, and per-episode `AlertEngine` deduplication.
+- Generate comprehensive `pytest` suites (34 tests covering scenarios, VLM fallback, bounded context, edge cases, and validation errors) and documentation artifacts.
