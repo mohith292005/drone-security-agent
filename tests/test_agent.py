@@ -12,7 +12,8 @@ def test_agent_process_and_summarize_emergency():
         summary = agent.summarize_patrol()
         assert summary.endswith(".")
         assert summary.count(".") == 1
-        assert "7 frames" in summary
+        assert "Ford F150" in summary
+        assert "loitered" in summary
         assert "critical" in summary
 
         recs = agent.recommend_actions()
@@ -50,7 +51,8 @@ def test_agent_langchain_tools():
 
         by_name = {t.name: t for t in tools}
         summary = by_name["summarize_patrol"].invoke({})
-        assert "22 frames" in summary
+        assert "Ford F150" in summary
+        assert "loitered" in summary
 
         answer = by_name["answer_question"].invoke(
             {"question": "what objects were in the video?"}
@@ -75,3 +77,7 @@ def test_empty_db_and_unseen_object_queries():
         assert "No matching events" in agent.answer_question("show all helicopter events")
         assert "No sightings" in agent.answer_question("how many times did the motorcycle enter?")
         assert "Ford F150" in agent.answer_question("was there a truck in the video?")
+        assert "main gate" in agent.answer_question("who was near the gate at night?")
+        assert "night_loitering" in agent.answer_question("anything suspicious?")
+        polite = agent.answer_question("what is the weather on Mars?")
+        assert "Try asking about" in polite

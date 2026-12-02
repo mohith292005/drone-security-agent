@@ -89,20 +89,46 @@ class SecurityAgent:
         return self.alerts.evaluate(frame, self.context)
 
     def summarize_patrol(self) -> str:
-        """Return a single-sentence summary of the processed patrol."""
+        """Return a narrative single-sentence summary of key patrol events and alerts."""
         frames = self.indexer.all_frames()
         if not frames:
             return "No patrol frames have been processed yet."
 
-        objects = self.indexer.list_objects()
+        clauses: list[str] = []
+        for obj in self.indexer.list_objects():
+            history = self.context.get_history(obj)
+            if not history:
+                continue
+            visits = self.context.visit_count(obj)
+            first_ts = history[0].timestamp.strftime("%H:%M")
+            last_ts = history[-1].timestamp.strftime("%H:%M")
+            zone = history[0].zone
+            if visits >= 2:
+                clauses.append(f"a {obj} was seen at {zone} at {first_ts} and returned at {last_ts}")
+            elif any((o.activity or "").lower() == "loitering" for o in history):
+                clauses.append(f"a {obj} loitered at {zone} around {last_ts}")
+            elif any((o.activity or "").lower() == "breach" for o in history):
+                clauses.append(f"an {obj} breached {zone} at {first_ts}")
+            else:
+                clauses.append(f"a {obj} appeared at {zone} at {first_ts}")
+
         total_alerts = len(self.alerts.alerts)
         critical_count = sum(
             1 for a in self.alerts.alerts if a.severity == Severity.CRITICAL
         )
-        return (
-            f"Patrol processed {len(frames)} frames, observed {len(objects)} distinct "
-            f"objects, and triggered {total_alerts} alerts ({critical_count} critical)."
-        )
+        if clauses:
+            if len(clauses) > 1:
+                narrative = ", ".join(clauses[:-1]) + ", and " + clauses[-1]
+            else:
+                narrative = clauses[0]
+            narrative = narrative[0].upper() + narrative[1:]
+        else:
+            narrative = f"Routine patrol completed across {len(frames)} frames with no objects detected"
+
+        if total_alerts == 0:
+            return f"{narrative}, with no security alerts."
+        crit_note = f" ({critical_count} critical)" if critical_count else ""
+        return f"{narrative}, triggering {total_alerts} alert(s){crit_note}."
 
     def recommend_actions(self) -> list[str]:
         """Generate actionable security recommendations based on triggered alerts."""
@@ -140,13 +166,31 @@ class SecurityAgent:
         if "summary" in q_lower or "summarize" in q_lower:
             return self.summarize_patrol()
 
-        if "alert" in q_lower:
+        if any(p in q_lower for p in ("suspicious", "anything wrong", "any issue", "incident", "alert")):
             if not self.alerts.alerts:
-                return "No security alerts were triggered."
+                return "All clear — no suspicious activity or security alerts were triggered."
             return "; ".join(
                 f"[{a.severity.value.upper()}] {a.rule}: {a.message} (frames {a.frame_ids})"
                 for a in self.alerts.alerts
             )
+
+        if "who" in q_lower:
+            person_frames = self.indexer.query_by_object("person")
+            if "night" in q_lower:
+                person_frames = [
+                    f for f in person_frames
+                    if f.telemetry.timestamp.hour >= 22 or f.telemetry.timestamp.hour < 5
+                ]
+            if "gate" in q_lower:
+                person_frames = [
+                    f for f in person_frames if "gate" in f.telemetry.zone.lower()
+                ]
+            if person_frames:
+                return "\n".join(
+                    f"Frame {f.frame_id} [{f.telemetry.timestamp.strftime('%H:%M')} @ {f.telemetry.zone}]: {f.caption}"
+                    for f in person_frames
+                )
+            return "No matching person sightings were found for that time or zone."
 
         terms = _extract_search_terms(question)
         matches = self.indexer.query_by_object(terms) if terms else []
@@ -183,7 +227,10 @@ class SecurityAgent:
             ]
             return "\n".join(lines)
 
-        return f"No matching events found for '{question}'."
+        return (
+            f"No matching events found for '{question}'. "
+            "Try asking about detected objects, trucks, people, alerts, or a patrol summary."
+        )
 
     def as_langchain_tools(self) -> list[BaseTool]:
         """Expose agent capabilities as LangChain @tool functions."""
