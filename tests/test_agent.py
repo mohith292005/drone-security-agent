@@ -53,6 +53,7 @@ def test_agent_langchain_tools():
         summary = by_name["summarize_patrol"].invoke({})
         assert "Ford F150" in summary
         assert "loitered" in summary
+        assert summary.index("delivery van") < summary.index("Ford F150") < summary.index("loitered")
 
         answer = by_name["answer_question"].invoke(
             {"question": "what objects were in the video?"}

@@ -94,23 +94,28 @@ class SecurityAgent:
         if not frames:
             return "No patrol frames have been processed yet."
 
-        clauses: list[str] = []
+        events: list[tuple[object, str]] = []
         for obj in self.indexer.list_objects():
             history = self.context.get_history(obj)
             if not history:
                 continue
             visits = self.context.visit_count(obj)
-            first_ts = history[0].timestamp.strftime("%H:%M")
+            first_ts_obj = history[0].timestamp
+            first_ts = first_ts_obj.strftime("%H:%M")
             last_ts = history[-1].timestamp.strftime("%H:%M")
             zone = history[0].zone
             if visits >= 2:
-                clauses.append(f"a {obj} was seen at {zone} at {first_ts} and returned at {last_ts}")
+                clause = f"a {obj} was seen at {zone} at {first_ts} and returned at {last_ts}"
             elif any((o.activity or "").lower() == "loitering" for o in history):
-                clauses.append(f"a {obj} loitered at {zone} around {last_ts}")
+                clause = f"a {obj} loitered at {zone} around {last_ts}"
             elif any((o.activity or "").lower() == "breach" for o in history):
-                clauses.append(f"an {obj} breached {zone} at {first_ts}")
+                clause = f"an {obj} breached {zone} at {first_ts}"
             else:
-                clauses.append(f"a {obj} appeared at {zone} at {first_ts}")
+                clause = f"a {obj} appeared at {zone} at {first_ts}"
+            events.append((first_ts_obj, clause))
+
+        events.sort(key=lambda item: item[0])
+        clauses = [clause for _, clause in events]
 
         total_alerts = len(self.alerts.alerts)
         critical_count = sum(
