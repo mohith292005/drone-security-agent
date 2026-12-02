@@ -1,6 +1,7 @@
 """SecurityAgent orchestrating indexing, context tracking, alerts, Q&A, and LangChain tools."""
 
 import re
+from datetime import datetime
 from pathlib import Path
 
 from langchain_core.tools import BaseTool, tool
@@ -94,7 +95,7 @@ class SecurityAgent:
         if not frames:
             return "No patrol frames have been processed yet."
 
-        events: list[tuple[object, str]] = []
+        events: list[tuple[datetime, str]] = []
         for obj in self.indexer.list_objects():
             history = self.context.get_history(obj)
             if not history:
