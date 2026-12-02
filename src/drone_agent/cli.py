@@ -71,6 +71,9 @@ def run_demo(scenario: str, db_path: str = ":memory:") -> int:
                 )
         else:
             print("Alerts: none")
+        print("Recommendations:")
+        for rec in agent.recommend_actions():
+            print(f"  - {rec}")
     return 0
 
 

@@ -82,6 +82,29 @@ class SecurityAgent:
             f"objects, and triggered {total_alerts} alerts ({critical_count} critical)."
         )
 
+    def recommend_actions(self) -> list[str]:
+        """Generate actionable security recommendations based on triggered alerts."""
+        if not self.alerts.alerts:
+            return ["Continue routine patrol; no immediate action required."]
+
+        rule_actions = {
+            "perimeter_breach": "Dispatch security response to the breached perimeter zone and inspect fence integrity.",
+            "low_battery": "Recall drone to docking station immediately for battery recharge.",
+            "night_loitering": "Activate zone lighting, monitor live feed, and verify individual at main gate.",
+            "repeat_vehicle": "Verify repeat vehicle authorization and log visit details.",
+        }
+        seen_rules: set[str] = set()
+        recommendations: list[str] = []
+        for alert in self.alerts.alerts:
+            if alert.rule not in seen_rules:
+                seen_rules.add(alert.rule)
+                rec = rule_actions.get(
+                    alert.rule,
+                    f"Review {alert.rule} alert at {alert.timestamp.strftime('%H:%M')}.",
+                )
+                recommendations.append(rec)
+        return recommendations
+
     def answer_question(self, question: str) -> str:
         """Answer a natural-language question using indexed frames, context, and alerts."""
         q_lower = question.strip().lower()

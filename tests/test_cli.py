@@ -18,6 +18,7 @@ def test_cli_demo_emergency(capsys):
     assert "Scenario: emergency" in out
     assert "CRITICAL" in out
     assert "night_loitering" in out
+    assert "Recommendations:" in out
 
 
 def test_cli_query(capsys):

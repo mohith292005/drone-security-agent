@@ -15,6 +15,10 @@ def test_agent_process_and_summarize_emergency():
         assert "7 frames" in summary
         assert "critical" in summary
 
+        recs = agent.recommend_actions()
+        assert any("docking station" in r.lower() for r in recs)
+        assert any("perimeter" in r.lower() for r in recs)
+
 
 def test_agent_answer_questions():
     with SecurityAgent(":memory:") as agent:
