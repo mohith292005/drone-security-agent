@@ -92,3 +92,59 @@ def test_repeat_vehicle_and_low_battery_and_breach_rules():
     assert rule_repeat_vehicle(f1, ctx) is None
     assert rule_low_battery(f1, ctx).severity == Severity.CRITICAL
     assert rule_perimeter_breach(f1, ctx).severity == Severity.CRITICAL
+
+
+def test_low_battery_dedupes_within_episode_and_refires_after_recovery():
+    ctx = ContextManager()
+    engine = AlertEngine()
+    t0 = datetime(2026, 12, 2, 12, 0, 0)
+
+    def make_frame(fid: int, mins: int, bat: float) -> Frame:
+        return Frame(
+            frame_id=fid,
+            telemetry=Telemetry(
+                timestamp=t0 + __import__("datetime").timedelta(minutes=mins),
+                zone="garage",
+                battery_pct=bat,
+            ),
+            caption="Patrol frame",
+        )
+
+    # Repeated low-battery frames (18%, 15%, 12%) -> 1 alert
+    for fid, (mins, bat) in enumerate([(0, 18.0), (1, 15.0), (2, 12.0)], start=1):
+        f = make_frame(fid, mins, bat)
+        ctx.update(f)
+        engine.evaluate(f, ctx)
+
+    assert len([a for a in engine.alerts if a.rule == "low_battery"]) == 1
+
+    # Recovery above 20%, then new drop -> second alert
+    f_recover = make_frame(4, 3, 55.0)
+    ctx.update(f_recover)
+    engine.evaluate(f_recover, ctx)
+
+    f_drop_again = make_frame(5, 4, 17.0)
+    ctx.update(f_drop_again)
+    engine.evaluate(f_drop_again, ctx)
+
+    assert len([a for a in engine.alerts if a.rule == "low_battery"]) == 2
+
+
+def test_low_battery_escalates_below_10_percent():
+    from datetime import timedelta
+
+    ctx = ContextManager()
+    engine = AlertEngine()
+    t0 = datetime(2026, 12, 2, 12, 0, 0)
+
+    for fid, (mins, bat) in enumerate([(0, 18.0), (1, 9.0), (2, 7.0)], start=1):
+        f = Frame(
+            frame_id=fid,
+            telemetry=Telemetry(timestamp=t0 + timedelta(minutes=mins), zone="garage", battery_pct=bat),
+            caption="Patrol frame",
+        )
+        ctx.update(f)
+        engine.evaluate(f, ctx)
+
+    # First at 18%, escalated once at 9%, deduped at 7% -> 2 alerts
+    assert len([a for a in engine.alerts if a.rule == "low_battery"]) == 2

@@ -1,5 +1,6 @@
 """Rule-based security alert engine for drone patrol frames."""
 
+from datetime import datetime, timedelta
 from typing import Callable
 
 from drone_agent.context import ContextManager
@@ -104,18 +105,60 @@ DEFAULT_RULES: list[RuleFn] = [
 
 
 class AlertEngine:
-    """Evaluates security rules against incoming frames and tracked context."""
+    """Evaluates security rules against incoming frames with per-episode deduplication."""
 
-    def __init__(self, rules: list[RuleFn] | None = None) -> None:
+    def __init__(
+        self,
+        rules: list[RuleFn] | None = None,
+        cooldown: timedelta = timedelta(minutes=10),
+    ) -> None:
         self.rules: list[RuleFn] = list(rules) if rules is not None else list(DEFAULT_RULES)
+        self.cooldown = cooldown
         self.alerts: list[Alert] = []
+        self._active_episodes: dict[str, datetime] = {}
+        self._low_battery_escalated: bool = False
+
+    def _rule_key(self, rule_fn: RuleFn) -> str:
+        name = getattr(rule_fn, "__name__", "unknown")
+        return name.removeprefix("rule_")
 
     def evaluate(self, frame: Frame, context: ContextManager) -> list[Alert]:
-        """Run all configured rules on a frame and record any triggered alerts."""
+        """Run all configured rules on a frame, firing once per episode or after cooldown."""
         triggered: list[Alert] = []
+        ts = frame.telemetry.timestamp
+
         for rule_fn in self.rules:
+            rule_key = self._rule_key(rule_fn)
             alert = rule_fn(frame, context)
-            if alert is not None:
+
+            if alert is None:
+                self._active_episodes.pop(rule_key, None)
+                if rule_key == "low_battery":
+                    self._low_battery_escalated = False
+                continue
+
+            rule_name = alert.rule
+            last_fired = self._active_episodes.get(rule_name)
+
+            if last_fired is None:
+                should_fire = True
+                if rule_name == "low_battery" and frame.telemetry.battery_pct < 10.0:
+                    self._low_battery_escalated = True
+            elif (
+                rule_name == "low_battery"
+                and frame.telemetry.battery_pct < 10.0
+                and not self._low_battery_escalated
+            ):
+                should_fire = True
+                self._low_battery_escalated = True
+            elif ts - last_fired >= self.cooldown:
+                should_fire = True
+            else:
+                should_fire = False
+
+            if should_fire:
+                self._active_episodes[rule_name] = ts
                 triggered.append(alert)
                 self.alerts.append(alert)
+
         return triggered
