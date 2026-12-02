@@ -55,3 +55,18 @@ def test_agent_langchain_tools():
 
         events = by_name["query_by_object"].invoke({"object_text": "truck"})
         assert "Ford F150" in events
+
+
+def test_empty_db_and_unseen_object_queries():
+    with SecurityAgent(":memory:") as empty_agent:
+        assert "No patrol frames" in empty_agent.summarize_patrol()
+        assert "No objects" in empty_agent.answer_question("what objects were in the video?")
+        assert "No matching events" in empty_agent.answer_question("show all truck events")
+        assert "No sightings" in empty_agent.answer_question("how many times did the F150 enter?")
+
+    with SecurityAgent(":memory:") as agent:
+        for frame in generate_scenario("daily"):
+            agent.process_frame(frame)
+
+        assert "No matching events" in agent.answer_question("show all helicopter events")
+        assert "No sightings" in agent.answer_question("how many times did the motorcycle enter?")

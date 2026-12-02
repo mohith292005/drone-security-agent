@@ -223,3 +223,22 @@ def test_alert_messages_are_concise_and_non_redundant():
     for alert in engine.alerts:
         assert alert.message.endswith(".")
         assert ":" not in alert.message or alert.message.count(":") == 1  # only HH:MM timestamp
+
+
+def test_no_night_loitering_at_noon():
+    from datetime import timedelta
+
+    ctx = ContextManager()
+    engine = AlertEngine()
+    noon = datetime(2026, 12, 2, 12, 0, 0)
+    for i in range(4):
+        f = Frame(
+            frame_id=i + 1,
+            telemetry=Telemetry(timestamp=noon + timedelta(minutes=i), zone="main gate"),
+            caption="Person at main gate at noon",
+            detections=[Detection(label="person", description="visitor", activity="loitering")],
+        )
+        ctx.update(f)
+        engine.evaluate(f, ctx)
+
+    assert [a for a in engine.alerts if a.rule == "night_loitering"] == []
