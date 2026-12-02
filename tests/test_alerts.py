@@ -206,3 +206,20 @@ def test_daily_scenario_f150_triggers_repeat_vehicle():
     repeats = [a for a in engine.alerts if a.rule == "repeat_vehicle"]
     assert len(repeats) == 1
     assert "F150" in repeats[0].message
+
+
+def test_alert_messages_are_concise_and_non_redundant():
+    ctx = ContextManager()
+    engine = AlertEngine()
+    for frame in generate_scenario("emergency"):
+        ctx.update(frame)
+        engine.evaluate(frame, ctx)
+
+    breaches = [a for a in engine.alerts if a.rule == "perimeter_breach"]
+    assert len(breaches) == 1
+    assert breaches[0].message == "Perimeter breach at north perimeter, 00:05."
+    assert "battery" not in breaches[0].message.lower()
+
+    for alert in engine.alerts:
+        assert alert.message.endswith(".")
+        assert ":" not in alert.message or alert.message.count(":") == 1  # only HH:MM timestamp

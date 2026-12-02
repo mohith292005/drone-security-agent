@@ -193,7 +193,7 @@ def _make_emergency_frames() -> list[Frame]:
                 speed_mps=6.5,
                 battery_pct=18.0,
             ),
-            caption="Perimeter breach detected at north perimeter; battery low.",
+            caption="Perimeter breach detected at north perimeter.",
             detections=[
                 Detection(
                     label="person",

@@ -52,13 +52,15 @@ def rule_repeat_vehicle(frame: Frame, context: ContextManager) -> Alert | None:
         if det.label.strip().lower() not in VEHICLE_LABELS:
             continue
         key = det.description.strip() or det.label.strip()
-        if context.visit_count(key) >= 2:
+        visits = context.visit_count(key)
+        if visits >= 2:
             history = context.get_history(key)
             frame_ids = sorted({obs.frame_id for obs in history})
+            ts_str = frame.telemetry.timestamp.strftime("%H:%M")
             return Alert(
                 rule="repeat_vehicle",
                 severity=Severity.INFO,
-                message=f"Repeat vehicle '{key}' returned ({context.visit_count(key)} visits).",
+                message=f"Repeat vehicle '{key}' at {frame.telemetry.zone}, {ts_str} ({visits} visits).",
                 timestamp=frame.telemetry.timestamp,
                 frame_ids=frame_ids,
             )
@@ -73,10 +75,11 @@ def rule_perimeter_breach(frame: Frame, context: ContextManager) -> Alert | None
     )
     has_breach_caption = "perimeter breach" in frame.caption.lower()
     if has_breach_det or has_breach_caption:
+        ts_str = frame.telemetry.timestamp.strftime("%H:%M")
         return Alert(
             rule="perimeter_breach",
             severity=Severity.CRITICAL,
-            message=f"Perimeter breach at {frame.telemetry.zone}: {frame.caption}",
+            message=f"Perimeter breach at {frame.telemetry.zone}, {ts_str}.",
             timestamp=frame.telemetry.timestamp,
             frame_ids=[frame.frame_id],
         )
@@ -85,11 +88,14 @@ def rule_perimeter_breach(frame: Frame, context: ContextManager) -> Alert | None
 
 def rule_low_battery(frame: Frame, context: ContextManager) -> Alert | None:
     """Alert with CRITICAL severity when drone battery drops below 20%."""
-    if frame.telemetry.battery_pct < 20.0:
+    bat = frame.telemetry.battery_pct
+    if bat < 20.0:
+        ts_str = frame.telemetry.timestamp.strftime("%H:%M")
+        prefix = "Critically low battery" if bat < 10.0 else "Low battery"
         return Alert(
             rule="low_battery",
             severity=Severity.CRITICAL,
-            message=f"Low battery ({frame.telemetry.battery_pct:.1f}%) at {frame.telemetry.zone}.",
+            message=f"{prefix} ({bat:.1f}%) at {frame.telemetry.zone}, {ts_str}.",
             timestamp=frame.telemetry.timestamp,
             frame_ids=[frame.frame_id],
         )
