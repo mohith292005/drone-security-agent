@@ -17,10 +17,14 @@ def test_frame_builds():
 
 def test_telemetry_validation_errors():
     with pytest.raises(ValidationError):
-        Telemetry(timestamp=datetime(2026, 12, 2, 12, 0), zone="garage", battery_pct=-5)
+        Telemetry.model_validate(
+            {"timestamp": datetime(2026, 12, 2, 12, 0), "zone": "garage", "battery_pct": -5}
+        )
 
     with pytest.raises(ValidationError):
-        Telemetry(timestamp=datetime(2026, 12, 2, 12, 0), zone="garage", battery_pct=105)
+        Telemetry.model_validate(
+            {"timestamp": datetime(2026, 12, 2, 12, 0), "zone": "garage", "battery_pct": 105}
+        )
 
     with pytest.raises(ValidationError):
         Telemetry.model_validate({"timestamp": datetime(2026, 12, 2, 12, 0)})  # missing zone
