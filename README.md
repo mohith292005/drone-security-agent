@@ -33,7 +33,7 @@ drone-security-agent/
 │   └── cli.py          # argparse CLI: colored tables, interactive Q&A, demo, query, benchmark
 ├── scripts/
 │   └── benchmark.py    # 10k-50k frame scalability benchmark (throughput, FTS5 latency, bounded context)
-├── tests/              # 34 pytest unit & integration tests
+├── tests/              # 36 pytest unit & integration tests
 ├── docs/
 │   ├── architecture.md # System architecture & data-flow Mermaid diagrams
 │   ├── testing.md      # QA validation, edge cases, & benchmark documentation
@@ -123,4 +123,4 @@ See [docs/architecture.md](docs/architecture.md) for diagrams, [docs/testing.md]
 AI coding assistance (Antigravity / Gemini) was used throughout development to:
 - Scaffold the modular `src/` package layout, Pydantic models, and `pyproject.toml`.
 - Implement SQLite FTS5 query sanitization, bounded `ContextManager` visit-boundary tracking, and per-episode `AlertEngine` deduplication.
-- Generate comprehensive `pytest` suites (34 tests covering scenarios, VLM fallback, bounded context, edge cases, and validation errors) and documentation artifacts.
+- Generate comprehensive `pytest` suites (36 tests covering scenarios, VLM fallback, bounded context, dashboard helpers, edge cases, and validation errors) and documentation artifacts.
