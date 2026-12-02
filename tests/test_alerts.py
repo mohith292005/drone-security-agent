@@ -89,8 +89,12 @@ def test_repeat_vehicle_and_low_battery_and_breach_rules():
     )
     ctx.update(f1)
     assert rule_repeat_vehicle(f1, ctx) is None
-    assert rule_low_battery(f1, ctx).severity == Severity.CRITICAL
-    assert rule_perimeter_breach(f1, ctx).severity == Severity.CRITICAL
+    low_bat = rule_low_battery(f1, ctx)
+    assert low_bat is not None
+    assert low_bat.severity == Severity.CRITICAL
+    breach = rule_perimeter_breach(f1, ctx)
+    assert breach is not None
+    assert breach.severity == Severity.CRITICAL
 
 
 def test_low_battery_dedupes_within_episode_and_refires_after_recovery():
