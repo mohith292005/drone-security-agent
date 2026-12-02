@@ -13,19 +13,29 @@ from drone_agent.models import Alert, Frame, Severity
 _STOP_WORDS = frozenset(
     {
         "a",
-        "an",
+        "about",
         "all",
+        "an",
         "and",
+        "any",
         "are",
         "at",
+        "can",
+        "detected",
         "did",
         "do",
+        "drone",
         "enter",
         "entered",
         "event",
         "events",
         "find",
         "for",
+        "frame",
+        "frames",
+        "give",
+        "happen",
+        "happened",
         "how",
         "in",
         "is",
@@ -34,14 +44,26 @@ _STOP_WORDS = frozenset(
         "me",
         "of",
         "on",
+        "patrol",
+        "please",
+        "seen",
         "show",
+        "spotted",
+        "tell",
         "the",
+        "there",
+        "time",
         "times",
+        "video",
         "was",
         "were",
         "what",
         "when",
         "where",
+        "which",
+        "who",
+        "you",
+        "zone",
     }
 )
 
@@ -128,6 +150,13 @@ class SecurityAgent:
 
         terms = _extract_search_terms(question)
         matches = self.indexer.query_by_object(terms) if terms else []
+        if not matches and terms and " " in terms:
+            seen_ids: set[int] = set()
+            for token in terms.split():
+                for frame in self.indexer.query_by_object(token):
+                    if frame.frame_id not in seen_ids:
+                        seen_ids.add(frame.frame_id)
+                        matches.append(frame)
 
         if "how many" in q_lower:
             if not matches:

@@ -74,3 +74,4 @@ def test_empty_db_and_unseen_object_queries():
 
         assert "No matching events" in agent.answer_question("show all helicopter events")
         assert "No sightings" in agent.answer_question("how many times did the motorcycle enter?")
+        assert "Ford F150" in agent.answer_question("was there a truck in the video?")

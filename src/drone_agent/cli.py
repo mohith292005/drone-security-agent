@@ -2,6 +2,7 @@
 
 import argparse
 import re
+import sys
 import time
 from typing import Sequence
 
@@ -126,6 +127,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Start an interactive follow-up Q&A prompt after the demo.",
     )
+    demo_parser.add_argument(
+        "--no-interactive",
+        action="store_true",
+        help="Disable interactive follow-up Q&A prompt even in a terminal.",
+    )
 
     query_parser = subparsers.add_parser("query", help="Ask a question about a patrol.")
     query_parser.add_argument("text", help="Natural-language question or search text.")
@@ -152,7 +158,12 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def run_demo(scenario: str, db_path: str = ":memory:", interactive: bool = False) -> int:
+def run_demo(
+    scenario: str,
+    db_path: str = ":memory:",
+    interactive: bool = False,
+    no_interactive: bool = False,
+) -> int:
     """Run a simulated patrol scenario and print colored tables for alerts and recommendations."""
     frames = generate_scenario(scenario)
     with SecurityAgent(db_path=db_path) as agent:
@@ -182,8 +193,12 @@ def run_demo(scenario: str, db_path: str = ":memory:", interactive: bool = False
         for rec in agent.recommend_actions():
             print(f"  {CYAN}•{RESET} {rec}")
 
-        if interactive:
-            print(f"\n{DIM}Ask follow-up questions (type 'exit' or 'quit' to stop):{RESET}")
+        should_prompt = interactive or (not no_interactive and sys.stdin.isatty())
+        if should_prompt:
+            print(
+                f"\n{DIM}Ask follow-up questions (e.g. 'What objects were in the video?', "
+                f"'show all truck events', or 'exit'):{RESET}"
+            )
             while True:
                 try:
                     question = input(f"{BOLD}{CYAN}follow-up>{RESET} ").strip()
@@ -230,7 +245,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "demo":
-        return run_demo(args.scenario, db_path=args.db, interactive=args.interactive)
+        return run_demo(
+            args.scenario,
+            db_path=args.db,
+            interactive=args.interactive,
+            no_interactive=args.no_interactive,
+        )
     if args.command == "query":
         return run_query(args.text, scenario=args.scenario, db_path=args.db)
     if args.command == "benchmark":
