@@ -1,6 +1,6 @@
 # Drone Security Analyst Agent
 
-**Live Deployed App:** https://drone-security-agent-mmposxhjoewwwj3dz2dwhv.streamlit.app/
+**Live Deployed App:** https://drone-security-agent-01.streamlit.app/
 
 A Python prototype for a **docked autonomous security drone analyst** that processes synchronized video frame descriptions and telemetry in real time, indexes every frame in SQLite + FTS5, tracks cross-frame object context, fires deduplicated security alerts, and answers natural-language patrol queries.
 
